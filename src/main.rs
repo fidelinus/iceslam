@@ -34,6 +34,13 @@ fn parse_points(path: &Path) -> io::Result<Vec<[f32; 4]>> {
         .collect())
 }
 
+fn now_ns() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap()
+        .as_nanos() as u64
+}
+
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let folder = PathBuf::from(std::env::args().nth(1).expect("usage: player <folder>"));
     let mut files: Vec<PathBuf> = fs::read_dir(&folder)?
@@ -44,20 +51,23 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let node = NodeBuilder::new()
         .name(&"PointPublisher".try_into()?)
         .create::<ipc::Service>()?;
-    let service = node
-        .service_builder(&"point".try_into()?)
+    // a service is like a channel that is declared
+    let service = node.service_builder(&"kitti/cloud".try_into()?)
         .publish_subscribe::<[Point]>()
+        .user_header::<CloudHeader>()
         .open_or_create()?;
+    // a publisher publishes to the channel declared by the service
     let publisher = service
         .publisher_builder()
         .initial_max_slice_len(150_000) // KITTI scans are ~120k points
         .create()?;
     // let rec = rerun::RecordingStreamBuilder::new("kitti_player").spawn()?;
-    for file in &files {
+    for (seq, file) in files.iter().enumerate() {
         node.wait(std::time::Duration::from_millis(100))?;
         let points = parse_points(file)?;
         let sample = publisher.loan_slice_uninit(points.len())?;
         let mut sample = sample.write_from_fn(|i| { let p = points[i]; Point { x: p[0], y: p[1], z: p[2], intensity: p[3] } });
+        *sample.user_header_mut() = CloudHeader { seq: seq as u64, send_ns: now_ns() };
         sample.send()?;
         // rec.log("lidar", &rerun::Points3D::new(points.iter().map(|p| [p[0], p[1], p[2]])))?;
         // std::thread::sleep(std::time::Duration::from_millis(10));
