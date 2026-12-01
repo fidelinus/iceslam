@@ -61,7 +61,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .publisher_builder()
         .initial_max_slice_len(150_000) // KITTI scans are ~120k points
         .create()?;
-    // let rec = rerun::RecordingStreamBuilder::new("kitti_player").spawn()?;
+    let rec = rerun::RecordingStreamBuilder::new("kitti_player").spawn()?;
     for (seq, file) in files.iter().enumerate() {
         node.wait(std::time::Duration::from_millis(100))?;
         let points = parse_points(file)?;
@@ -69,8 +69,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         let mut sample = sample.write_from_fn(|i| { let p = points[i]; Point { x: p[0], y: p[1], z: p[2], intensity: p[3] } });
         *sample.user_header_mut() = CloudHeader { seq: seq as u64, send_ns: now_ns() };
         sample.send()?;
-        // rec.log("lidar", &rerun::Points3D::new(points.iter().map(|p| [p[0], p[1], p[2]])))?;
-        // std::thread::sleep(std::time::Duration::from_millis(10));
+        rec.log("lidar", &rerun::Points3D::new(points.iter().map(|p| [p[0], p[1], p[2]])))?;
+        std::thread::sleep(std::time::Duration::from_millis(10));
     }
     Ok(())
 }
