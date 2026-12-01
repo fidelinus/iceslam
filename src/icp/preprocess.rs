@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::HashSet;
 use crate::Point4;
 
 pub type VoxelKey = (i32, i32, i32);
@@ -21,14 +21,14 @@ pub fn crop_range(points: &[Point4], min_range: f64, max_range: f64) -> impl Ite
 
 pub fn voxel_downsample(point_iter: impl Iterator<Item = Point4>, voxel_size: f64) -> impl Iterator<Item = Point4> {
     // TODO: change this to a HashSet
-    let mut voxel_map = HashMap::new();
+    let mut voxel_map = HashSet::new();
     point_iter.filter_map(move |p| {
         let key = voxel_key(&p, voxel_size);
-        if voxel_map.contains_key(&key) {
-            None
-        } else {
-            voxel_map.insert(key, p);
+        let result = voxel_map.insert(key);
+        if result {
             Some(p)
+        } else {
+            None
         }
     })
 }
