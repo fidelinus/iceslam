@@ -14,7 +14,7 @@ pub fn crop_range(points: &[Point4], min_range: f64, max_range: f64) -> impl Ite
     let min_range_sq = min_range * min_range;
     let max_range_sq = max_range * max_range;
     points.iter().copied().filter(move |p| {
-        let norm_sq = p.norm_squared();
+        let norm_sq = p.xyz().norm_squared() as f64;
         norm_sq >= min_range_sq && norm_sq <= max_range_sq
     })
 }
